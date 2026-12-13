@@ -24,16 +24,7 @@ new class {
         if (window.matchMedia("(pointer: coarse)").matches)
           document.body.addEventListener(
             'click',
-            async () => {
-              try {
-                const lock = await navigator.wakeLock.request();
-                this.lock = lock;
-                const releaseHandler = () => this.err("wake lock lost");
-                this.releaseHandler = releaseHandler;
-                lock.addEventListener('release', releaseHandler);
-              } catch (error) {this.err(error);}
-              this.run();
-            },
+            () => this.run(true),
             {once: true}
           );
         else this.run();
@@ -41,17 +32,30 @@ new class {
     );
   }
 
-  async run() {
+  async run(requestWakeLock = false) {
     const constructor = this.constructor;
-
-    let stream;
-    try {stream = await navigator.mediaDevices.getUserMedia({audio: true});}
-    catch {this.err("microphone blocked");}
-    this.stream = stream;
-
     const context = new AudioContext();
     this.contextAudio = context;
     await context.resume();
+
+    if (requestWakeLock) {
+      try {
+        const lock = await navigator.wakeLock.request();
+        this.lock = lock;
+        const releaseHandler = () => this.err("wake lock lost");
+        this.releaseHandler = releaseHandler;
+        lock.addEventListener('release', releaseHandler);
+      } catch (error) {console.warn(error);}
+    }
+
+    let stream;
+    try {stream = await navigator.mediaDevices.getUserMedia({audio: true});}
+    catch {
+      this.err("microphone blocked");
+      return;
+    }
+    this.stream = stream;
+
     const source = context.createMediaStreamSource(stream);
     this.sourceMedia = source;
 
